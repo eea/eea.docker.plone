@@ -7,7 +7,7 @@ pipeline {
   environment {
     GIT_NAME = "eea.docker.plone"
     IMAGE_NAME = "eeacms/plone"
-    // devel image built from devel/ and pushed with the same tag; empty: none
+    // devel image built from devel/ and pushed as :latest on master; empty: none
     DEVEL_IMAGE = ''
     // seconds to wait for Plone to start before the first request
     START_WAIT = '15'
@@ -43,11 +43,11 @@ pipeline {
               sh '''docker tag ${IMAGE_NAME}:${TAG} ${IMAGE_NAME}:${PUSH_TAG}'''
               docker.withRegistry('', 'eeajenkins') {
                 docker.image("${IMAGE_NAME}:${pushTag}").push()
-                if (env.DEVEL_IMAGE) {
-                  // devel/Dockerfile builds FROM ${IMAGE_NAME}:<release>; on a tag build that is
-                  // the image just built (the release commit bumps it), used from the local store
-                  sh '''docker build -t ${DEVEL_IMAGE}:${PUSH_TAG} devel/'''
-                  docker.image("${DEVEL_IMAGE}:${pushTag}").push()
+                if (pushTag == 'latest' && env.DEVEL_IMAGE) {
+                  // devel/Dockerfile builds FROM ${IMAGE_NAME}:latest: the image just built and
+                  // tested, used from the local image store (no pull)
+                  sh '''docker build -t ${DEVEL_IMAGE}:latest devel/'''
+                  docker.image("${DEVEL_IMAGE}:latest").push()
                 }
               }
             }
@@ -58,8 +58,8 @@ pipeline {
             sh script: '''docker rmi ${IMAGE_NAME}:${TAG}''', returnStatus: true
             if (pushTag) {
               sh script: '''docker rmi ${IMAGE_NAME}:${PUSH_TAG}''', returnStatus: true
-              if (env.DEVEL_IMAGE) {
-                sh script: '''docker rmi ${DEVEL_IMAGE}:${PUSH_TAG}''', returnStatus: true
+              if (pushTag == 'latest' && env.DEVEL_IMAGE) {
+                sh script: '''docker rmi ${DEVEL_IMAGE}:latest''', returnStatus: true
               }
             }
           }
